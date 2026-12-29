@@ -1133,20 +1133,20 @@ function openExplain(){
 
 $("bSet").onclick=openSettings;$("bHelp").onclick=openExplain;
 // ================== ACCOUNT E CLASSIFICA (Supabase) ==================
-// Compila queste due righe dopo aver creato il progetto Supabase (vedi GUIDA-PUBBLICAZIONE.md).
-// La chiave "anon public" è fatta per stare nel browser: la sicurezza è nelle regole del database (RLS).
-// Non mettere MAI qui la chiave "service_role".
-const SUPABASE_URL="";        // es. "https://abcdxyz.supabase.co"
-const SUPABASE_ANON_KEY="";   // chiave "anon public"
-const SB_ON=/^(https:\/\/|http:\/\/localhost[:\/])[^\s]+$/.test(SUPABASE_URL)&&SUPABASE_ANON_KEY.length>20;
+// Valori del progetto Supabase (vedi GUIDA-PUBBLICAZIONE.md).
+// La "publishable key" è fatta per stare nel browser: la sicurezza è nelle regole del database (RLS).
+// Non mettere MAI qui una chiave segreta ("sb_secret_..." o "service_role").
+const SUPABASE_URL="https://ynefflbbrkphbumjvous.supabase.co";
+const SUPABASE_KEY="sb_publishable_OK-m5ZCKZcxZUAn-ajugcA_xYxsGDbH";
+const SB_ON=/^(https:\/\/|http:\/\/localhost[:\/])[^\s]+$/.test(SUPABASE_URL)&&SUPABASE_KEY.length>20;
 const SESS_KEY="yg_sess_v1";
 let SESS=null;try{SESS=JSON.parse(localStorage.getItem(SESS_KEY))}catch(e){}
 const SYNC={last:"",t:0,timer:null,busy:false,state:""};
 function sessStore(){try{SESS?localStorage.setItem(SESS_KEY,JSON.stringify(SESS)):localStorage.removeItem(SESS_KEY)}catch(e){}}
 async function sb(path,o){
   o=o||{};
-  const h={apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"};
-  h.Authorization="Bearer "+((o.auth!==false&&SESS)?SESS.access:SUPABASE_ANON_KEY);
+  const h={apikey:SUPABASE_KEY,"Content-Type":"application/json"};
+  if(o.auth!==false&&SESS)h.Authorization="Bearer "+SESS.access; // la publishable key va solo in "apikey"
   if(o.prefer)h.Prefer=o.prefer;
   let r;
   try{r=await fetch(SUPABASE_URL.replace(/\/+$/,"")+path,{method:o.method||"GET",headers:h,body:o.body?JSON.stringify(o.body):undefined,keepalive:!!o.keepalive})}
@@ -1257,8 +1257,8 @@ function openAccount(mode){
       if(up){
         if(!/^[A-Za-z0-9_]{3,20}$/.test(user))throw new Error("nome utente non valido (3-20 caratteri: lettere, numeri, _)");
         if(pass.length<6)throw new Error("la password è troppo corta (minimo 6 caratteri)");
-        const ex=await sb("/rest/v1/profiles?select=id&username=eq."+encodeURIComponent(user),{auth:false});
-        if(ex&&ex.length)throw new Error("nome utente già occupato");
+        const ex=await sb("/rest/v1/profiles?select=username&username=ilike."+encodeURIComponent(user),{auth:false});
+        if(ex&&ex.some(x=>x.username.toLowerCase()===user.toLowerCase()))throw new Error("nome utente già occupato");
         const j=await sb("/auth/v1/signup",{method:"POST",auth:false,body:{email,password:pass,data:{username:user}}});
         if(!j||!j.access_token){R.textContent="✅ Account creato! Controlla la tua email per confermarlo, poi accedi.";return}
         setSess(j);
@@ -1289,7 +1289,7 @@ async function openBoard(){
 }
 $("bAcc").onclick=()=>openAccount("in");$("bLb").onclick=openBoard;
 if(!SB_ON){$("bAcc").style.display="none";$("bLb").style.display="none"}
-window.addEventListener("pagehide",()=>{if(SESS&&JSON.stringify(S)!==SYNC.last&&Date.now()-SYNC.t>35000){try{sbFresh();const b=JSON.parse(JSON.stringify(S));fetch(SUPABASE_URL.replace(/\/+$/,"")+"/rest/v1/saves?on_conflict=id",{method:"POST",keepalive:true,headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json",Authorization:"Bearer "+SESS.access,Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:SESS.uid,data:b})})}catch(e){}}});
+window.addEventListener("pagehide",()=>{if(SESS&&JSON.stringify(S)!==SYNC.last&&Date.now()-SYNC.t>35000){try{sbFresh();const b=JSON.parse(JSON.stringify(S));fetch(SUPABASE_URL.replace(/\/+$/,"")+"/rest/v1/saves?on_conflict=id",{method:"POST",keepalive:true,headers:{apikey:SUPABASE_KEY,"Content-Type":"application/json",Authorization:"Bearer "+SESS.access,Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:SESS.uid,data:b})})}catch(e){}}});
 accRefresh();
 if(SESS)reconcile(false).catch(e=>{SYNC.state="⚠️ "+e.message;accRefresh()});
 
